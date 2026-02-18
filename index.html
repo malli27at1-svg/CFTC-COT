@@ -1,0 +1,2042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bloomberg Commodity Index - CFTC COT Analyzer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+<style>
+* {
+margin: 0;
+padding: 0;
+box-sizing: border-box;
+}
+body {
+font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+min-height: 100vh;
+color: #333;
+}
+.container {
+max-width: 1400px;
+margin: 0 auto;
+padding: 20px;
+}
+header {
+text-align: center;
+color: white;
+padding: 40px 20px;
+margin-bottom: 30px;
+}
+h1 {
+font-size: 2.5em;
+margin-bottom: 10px;
+text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+}
+.subtitle {
+font-size: 1.2em;
+opacity: 0.9;
+margin-bottom: 20px;
+}
+.controls {
+background: rgba(255, 255, 255, 0.95);
+padding: 25px;
+border-radius: 15px;
+box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+margin-bottom: 30px;
+display: flex;
+flex-wrap: wrap;
+gap: 20px;
+align-items: center;
+justify-content: center;
+}
+.control-group {
+display: flex;
+flex-direction: column;
+gap: 8px;
+}
+label {
+font-weight: 600;
+color: #2c3e50;
+font-size: 0.9em;
+text-transform: uppercase;
+letter-spacing: 0.5px;
+}
+select, button, input[type="date"] {
+padding: 12px 20px;
+border: 2px solid #e0e0e0;
+border-radius: 8px;
+font-size: 1em;
+transition: all 0.3s ease;
+background: white;
+}
+select:focus, button:focus, input[type="date"]:focus {
+outline: none;
+border-color: #2a5298;
+}
+select:disabled {
+background: #e9ecef;
+cursor: not-allowed;
+}
+button {
+background: #2a5298;
+color: white;
+border: none;
+cursor: pointer;
+font-weight: 600;
+text-transform: uppercase;
+letter-spacing: 1px;
+margin-top: 20px;
+}
+button:hover {
+background: #1e3c72;
+transform: translateY(-2px);
+box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+button:disabled {
+background: #95a5a6;
+cursor: not-allowed;
+transform: none;
+}
+.chart-section {
+background: white;
+padding: 30px;
+border-radius: 15px;
+box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+margin-bottom: 30px;
+}
+.chart-header {
+display: flex;
+justify-content: space-between;
+align-items: center;
+margin-bottom: 20px;
+flex-wrap: wrap;
+gap: 15px;
+border-bottom: 2px solid #ecf0f1;
+padding-bottom: 15px;
+}
+.chart-title {
+font-size: 1.3em;
+font-weight: 700;
+color: #2c3e50;
+}
+.chart-controls {
+display: flex;
+gap: 15px;
+align-items: center;
+}
+.chart-container {
+position: relative;
+height: 400px;
+}
+.stats-grid {
+display: grid;
+grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+gap: 15px;
+margin-bottom: 30px;
+}
+.stat-card {
+background: white;
+padding: 20px;
+border-radius: 12px;
+box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+border-left: 5px solid #2a5298;
+transition: transform 0.3s ease;
+}
+.stat-card:hover {
+transform: translateY(-5px);
+}
+.stat-label {
+font-size: 0.85em;
+color: #7f8c8d;
+text-transform: uppercase;
+letter-spacing: 0.5px;
+margin-bottom: 8px;
+}
+.stat-value {
+font-size: 1.6em;
+font-weight: 700;
+color: #2c3e50;
+}
+.stat-sub {
+font-size: 0.85em;
+color: #95a5a6;
+margin-top: 5px;
+}
+.positive { color: #27ae60; }
+.negative { color: #e74c3c; }
+.neutral { color: #f39c12; }
+.loading {
+display: none;
+text-align: center;
+padding: 40px;
+color: white;
+font-size: 1.2em;
+}
+.spinner {
+border: 4px solid rgba(255,255,255,0.3);
+border-radius: 50%;
+border-top: 4px solid white;
+width: 40px;
+height: 40px;
+animation: spin 1s linear infinite;
+margin: 0 auto 20px;
+}
+@keyframes spin {
+0% { transform: rotate(0deg); }
+100% { transform: rotate(360deg); }
+}
+.error {
+background: #e74c3c;
+color: white;
+padding: 20px;
+border-radius: 10px;
+margin: 20px 0;
+display: none;
+white-space: pre-wrap;
+font-family: monospace;
+font-size: 0.9em;
+max-height: 400px;
+overflow-y: auto;
+}
+.warning {
+background: #f39c12;
+color: #2c3e50;
+padding: 15px;
+border-radius: 8px;
+margin: 10px 0;
+display: none;
+}
+.debug-panel {
+background: #2c3e50;
+color: #ecf0f1;
+padding: 20px;
+border-radius: 10px;
+margin: 20px 0;
+display: none;
+font-family: 'Courier New', monospace;
+font-size: 0.85em;
+max-height: 500px;
+overflow-y: auto;
+}
+.info-box {
+background: rgba(255,255,255,0.1);
+color: white;
+padding: 20px;
+border-radius: 10px;
+margin-bottom: 30px;
+border-left: 4px solid rgba(255,255,255,0.5);
+}
+.legend-custom {
+display: flex;
+justify-content: center;
+gap: 30px;
+margin-top: 20px;
+flex-wrap: wrap;
+}
+.legend-item {
+display: flex;
+align-items: center;
+gap: 8px;
+font-size: 0.9em;
+}
+.legend-color {
+width: 20px;
+height: 20px;
+border-radius: 4px;
+}
+.summary-section {
+background: white;
+padding: 30px;
+border-radius: 15px;
+box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+margin-bottom: 30px;
+}
+.summary-header {
+display: flex;
+justify-content: space-between;
+align-items: center;
+margin-bottom: 20px;
+flex-wrap: wrap;
+gap: 15px;
+}
+.summary-title {
+font-size: 1.5em;
+font-weight: 700;
+color: #2c3e50;
+}
+.summary-controls {
+display: flex;
+gap: 10px;
+}
+.summary-table {
+width: 100%;
+border-collapse: collapse;
+font-size: 0.85em;
+}
+.summary-table th {
+background: #2a5298;
+color: white;
+padding: 10px 8px;
+text-align: center;
+font-weight: 600;
+position: sticky;
+top: 0;
+font-size: 0.9em;
+}
+.summary-table td {
+padding: 8px;
+border-bottom: 1px solid #ecf0f1;
+text-align: center;
+}
+.summary-table tr:hover {
+background: #f8f9fa;
+}
+.summary-table tr:nth-child(even) {
+background: #f8f9fa;
+}
+.summary-table tr:nth-child(even):hover {
+background: #e9ecef;
+}
+.commodity-name {
+text-align: left !important;
+font-weight: 600;
+}
+.section-header {
+background: #34495e !important;
+color: white !important;
+font-weight: 700;
+text-align: left !important;
+padding: 10px !important;
+}
+.data-cell {
+font-family: 'Courier New', monospace;
+}
+.positive-value {
+color: #27ae60;
+font-weight: 600;
+}
+.negative-value {
+color: #e74c3c;
+font-weight: 600;
+}
+.table-container {
+max-height: 800px;
+overflow-y: auto;
+border-radius: 8px;
+border: 1px solid #dee2e6;
+}
+.stats-legend {
+margin-top: 15px;
+padding: 15px;
+background: #f8f9fa;
+border-radius: 8px;
+font-size: 0.85em;
+}
+.range-bar-container {
+width: 100%;
+height: 20px;
+background: #e9ecef;
+border-radius: 10px;
+position: relative;
+margin: 5px 0;
+overflow: hidden;
+}
+.range-bar {
+position: absolute;
+height: 100%;
+border-radius: 10px;
+transition: all 0.3s ease;
+}
+.range-bar-net-long {
+background: linear-gradient(90deg, #27ae60, #2ecc71);
+}
+.range-bar-net-short {
+background: linear-gradient(90deg, #e74c3c, #c0392b);
+}
+.range-marker {
+position: absolute;
+width: 4px;
+height: 100%;
+background: #2c3e50;
+border: 2px solid white;
+border-radius: 2px;
+transform: translateX(-50%);
+z-index: 10;
+box-shadow: 0 0 4px rgba(0,0,0,0.3);
+}
+.range-labels {
+display: flex;
+justify-content: space-between;
+font-size: 0.7em;
+color: #6c757d;
+margin-top: 2px;
+}
+.seasonality-container {
+background: #f8f9fa;
+padding: 20px;
+border-radius: 8px;
+border: 1px solid #dee2e6;
+margin-top: 20px;
+}
+.minmax-cell {
+width: 150px;
+padding: 5px !important;
+}
+.minmax-bar-container {
+width: 100%;
+height: 30px;
+background: #e9ecef;
+border-radius: 4px;
+position: relative;
+overflow: hidden;
+}
+.minmax-bar-bg {
+position: absolute;
+width: 100%;
+height: 100%;
+background: linear-gradient(90deg, rgba(231,76,60,0.2) 0%, rgba(255,255,255,0) 50%, rgba(39,174,96,0.2) 100%);
+}
+.minmax-current {
+position: absolute;
+width: 12px;
+height: 12px;
+background: #2c3e50;
+border: 2px solid white;
+border-radius: 50%;
+top: 50%;
+transform: translate(-50%, -50%);
+z-index: 10;
+box-shadow: 0 0 4px rgba(0,0,0,0.5);
+}
+.minmax-labels {
+display: flex;
+justify-content: space-between;
+font-size: 0.65em;
+color: #6c757d;
+margin-top: 2px;
+}
+.year-selector {
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+margin-bottom: 15px;
+padding: 10px;
+background: #f8f9fa;
+border-radius: 8px;
+}
+.year-chip {
+padding: 5px 12px;
+border: 2px solid #dee2e6;
+border-radius: 20px;
+cursor: pointer;
+font-size: 0.85em;
+transition: all 0.2s;
+background: white;
+}
+.year-chip:hover {
+border-color: #2a5298;
+background: #e3f2fd;
+}
+.year-chip.active {
+background: #2a5298;
+color: white;
+border-color: #2a5298;
+}
+#commoditySelect {
+min-width: 300px;
+cursor: pointer;
+}
+#commoditySelect option {
+padding: 10px;
+}
+@media (max-width: 768px) {
+h1 { font-size: 1.8em; }
+.controls { flex-direction: column; }
+.chart-header { flex-direction: column; align-items: flex-start; }
+.chart-controls { width: 100%; }
+.chart-container { height: 300px; }
+.summary-table { font-size: 0.75em; }
+.summary-table th, .summary-table td { padding: 6px 4px; }
+.minmax-cell { width: 100px; }
+#commoditySelect { min-width: 100%; }
+}
+</style>
+<base target="_blank">
+<base target="_blank">
+</head>
+<body>
+<div class="container">
+<header>
+<h1>📊 Bloomberg Commodity Index COT Analyzer</h1>
+<div class="subtitle">CFTC Commitment of Traders - BCOM Constituents Only</div>
+<div class="info-box">
+<strong>Data Source:</strong> U.S. Commodity Futures Trading Commission (CFTC) Disaggregated Reports<br>
+<strong>Index:</strong> Bloomberg Commodity Index (BCOM) 2026 Target Weights<br>
+<strong>Coverage:</strong> 23 commodities across Energy, Grains, Industrial Metals, Precious Metals, Softs, Livestock<br>
+<strong>Update Frequency:</strong> Weekly (Every Friday at 3:30 PM ET)<br>
+<strong>✅ FIXED:</strong> Silver data mapping & Weekly Seasonality Charts
+</div>
+</header>
+<div class="controls">
+<div class="control-group">
+<label for="commoditySelect">Select Commodity (BCOM Only)</label>
+<select id="commoditySelect">
+<option value="">-- Loading Commodities... --</option>
+</select>
+</div>
+<div class="control-group">
+<label for="traderCategory">Trader Category</label>
+<select id="traderCategory">
+<option value="managed_money" selected>Managed Money</option>
+<option value="swap_dealers">Swap Dealers</option>
+<option value="prod_merc">Producer/Merchant/Processor/User</option>
+<option value="other_rept">Other Reportables</option>
+</select>
+</div>
+<div class="control-group">
+<label for="reportType">Report Type</label>
+<select id="reportType">
+<option value="futures">Futures Only (72hh-3qpy)</option>
+<option value="combined" selected>Futures & Options Combined (kh3c-gbw2)</option>
+</select>
+</div>
+<div class="control-group">
+<label>Start Date</label>
+<input type="date" id="startDate" value="2006-01-01">
+</div>
+<div class="control-group">
+<label>End Date</label>
+<input type="date" id="endDate">
+</div>
+<button id="fetchBtn" onclick="fetchData()">📈 Generate Charts</button>
+<button id="summaryBtn" onclick="generateSummary()" style="background:#27ae60; margin-left:10px;">📋 Market Summary</button>
+<button id="downloadBtn" onclick="downloadCSV()" style="background:#8e44ad; margin-left:10px;">⬇️ Download CSV</button>
+<button id="debugBtn" onclick="toggleDebug()" style="background:#e67e22; margin-left:10px;">🔍 Debug</button>
+</div>
+<div class="loading" id="loading">
+<div class="spinner"></div>
+<div id="loadingText">Fetching CFTC data...</div>
+</div>
+<div class="error" id="error"></div>
+<div class="warning" id="warning"></div>
+<div class="debug-panel" id="debugPanel">
+<h3>API Response Debugger</h3>
+<div id="debugContent"></div>
+</div>
+<div class="summary-section" id="summarySection" style="display:none;">
+<div class="summary-header">
+<div class="summary-title">📋 BCOM Weekly Market Summary - All Trader Categories (Historical Context Since 2006)</div>
+<div class="summary-controls">
+<button onclick="refreshSummary()" style="margin-top:0; padding:8px 15px; font-size:0.9em;">🔄 Refresh All</button>
+</div>
+</div>
+<div class="table-container">
+<table class="summary-table" id="summaryTable">
+<thead>
+<tr>
+<th rowspan="2">Commodity</th>
+<th rowspan="2">Trader Category</th>
+<th colspan="2">Net Position (Contracts)</th>
+<th colspan="2">Net % of OI</th>
+<th colspan="2">Long Position (Contracts)</th>
+<th colspan="2">Long % of OI</th>
+<th colspan="2">Short Position (Contracts)</th>
+<th colspan="2">Short % of OI</th>
+</tr>
+<tr>
+<th>Visual Range</th>
+<th>Current</th>
+<th>Visual Range</th>
+<th>Current</th>
+<th>Visual Range</th>
+<th>Current</th>
+<th>Visual Range</th>
+<th>Current</th>
+<th>Visual Range</th>
+<th>Current</th>
+<th>Visual Range</th>
+<th>Current</th>
+</tr>
+</thead>
+<tbody id="summaryTableBody">
+</tbody>
+</table>
+</div>
+<div class="stats-legend">
+<strong>Visual Range Guide:</strong> Bars show historical min (left) to max (right). Dot shows current position. Green = positive/long, Red = negative/short.
+</div>
+</div>
+<div class="stats-grid" id="statsGrid" style="display:none;">
+<div class="stat-card">
+<div class="stat-label">Current Net Position</div>
+<div class="stat-value" id="currentNet">--</div>
+<div class="stat-sub" id="currentNetPct">--</div>
+<div class="range-bar-container" id="netRangeBar" style="display:none;">
+<div class="range-bar range-bar-net-long" style="width: 100%;"></div>
+<div class="range-marker" style="left: 50%;"></div>
+</div>
+<div class="range-labels" id="netRangeLabels" style="display:none;">
+<span id="netMinLabel">Min</span>
+<span>Current</span>
+<span id="netMaxLabel">Max</span>
+</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Long Positions</div>
+<div class="stat-value positive" id="currentLong">--</div>
+<div class="stat-sub" id="currentLongPct">--</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Short Positions</div>
+<div class="stat-value negative" id="currentShort">--</div>
+<div class="stat-sub" id="currentShortPct">--</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Number of Traders</div>
+<div class="stat-value neutral" id="numTraders">--</div>
+<div class="stat-sub">Long: <span id="tradersLong">--</span> | Short: <span id="tradersShort">--</span></div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Position per Trader (Long)</div>
+<div class="stat-value" id="posPerTraderLong">--</div>
+<div class="stat-sub">Gross Long / Long Traders</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Position per Trader (Short)</div>
+<div class="stat-value" id="posPerTraderShort">--</div>
+<div class="stat-sub">Gross Short / Short Traders</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Open Interest</div>
+<div class="stat-value" id="openInterest">--</div>
+<div class="stat-sub">Total market OI</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Weekly Change</div>
+<div class="stat-value" id="weeklyChange">--</div>
+<div class="stat-sub" id="weeklyChangePct">--</div>
+</div>
+</div>
+<div class="chart-section" id="chart1" style="display:none;">
+<div class="chart-header">
+<div class="chart-title">📊 Position Analysis</div>
+<div class="chart-controls">
+<label>Select Metric:</label>
+<select id="positionMetric" onchange="updatePositionChart()">
+<option value="net">Net Position (Long - Short)</option>
+<option value="long">Long Positions</option>
+<option value="short">Short Positions</option>
+<option value="spread">Spreading Positions</option>
+<option value="net_pct">Net as % of OI</option>
+<option value="long_pct">Long as % of OI</option>
+<option value="short_pct">Short as % of OI</option>
+</select>
+</div>
+</div>
+<div class="chart-container">
+<canvas id="positionChart"></canvas>
+</div>
+<div class="legend-custom" id="positionLegend">
+<div class="legend-item">
+<div class="legend-color" style="background:rgba(42, 82, 152, 0.8)"></div>
+<span>Position</span>
+</div>
+<div class="legend-item">
+<div class="legend-color" style="background:rgba(231, 76, 60, 0.3)"></div>
+<span>Zero Line</span>
+</div>
+</div>
+</div>
+<div class="chart-section" id="chart2" style="display:none;">
+<div class="chart-header">
+<div class="chart-title">👥 Trader Count Analysis</div>
+<div class="chart-controls">
+<label>Select Metric:</label>
+<select id="traderMetric" onchange="updateTraderChart()">
+<option value="total">Total Traders</option>
+<option value="long">Long Traders</option>
+<option value="short">Short Traders</option>
+<option value="both">Long & Short (Combined)</option>
+</select>
+</div>
+</div>
+<div class="chart-container">
+<canvas id="traderChart"></canvas>
+</div>
+</div>
+<div class="chart-section" id="chart3" style="display:none;">
+<div class="chart-header">
+<div class="chart-title">⚖️ Position Size Analysis</div>
+<div class="chart-controls">
+<label>Select Metric:</label>
+<select id="sizeMetric" onchange="updateSizeChart()">
+<option value="per_trader_long">Contracts per Trader (Long)</option>
+<option value="per_trader_short">Contracts per Trader (Short)</option>
+<option value="long_vs_short">Long vs Short per Trader</option>
+</select>
+</div>
+</div>
+<div class="chart-container">
+<canvas id="sizeChart"></canvas>
+</div>
+</div>
+<div class="chart-section" id="chart4" style="display:none;">
+<div class="chart-header">
+<div class="chart-title">📅 Weekly Seasonality Analysis (52-Week Pattern)</div>
+<div class="chart-controls">
+<label>Select Parameter:</label>
+<select id="seasonalityMetric" onchange="updateSeasonalityChart()">
+<option value="net">Net Position</option>
+<option value="long">Long Positions</option>
+<option value="short">Short Positions</option>
+<option value="net_pct">Net % of OI</option>
+<option value="traders_total">Total Traders</option>
+<option value="per_trader_long">Contracts per Trader (Long)</option>
+<option value="per_trader_short">Contracts per Trader (Short)</option>
+</select>
+</div>
+</div>
+<div class="year-selector" id="yearSelector">
+</div>
+<div class="seasonality-container">
+<div class="chart-container" style="height: 500px;">
+<canvas id="seasonalityChart"></canvas>
+</div>
+</div>
+</div>
+</div>
+<script>
+// CFTC Socrata API endpoints
+const ENDPOINTS = {
+futures: 'https://publicreporting.cftc.gov/resource/72hh-3qpy.json',
+combined: 'https://publicreporting.cftc.gov/resource/kh3c-gbw2.json'
+};
+
+// Bloomberg Commodity Index 2026 Constituents - EXACT CFTC API Names
+// FIXED: Silver now uses exact CFTC name "SILVER - COMMODITY EXCHANGE INC."
+const BCOM_COMMODITIES = {
+'Energy (29.44%)': [
+{ name: 'Brent Crude Oil', ticker: 'CO', cftc_name: 'BRENT CRUDE OIL LAST DAY - NEW YORK MERCANTILE EXCHANGE' },
+{ name: 'Natural Gas', ticker: 'NG', cftc_name: 'NATURAL GAS - NEW YORK MERCANTILE EXCHANGE' },
+{ name: 'WTI Crude Oil', ticker: 'CL', cftc_name: 'CRUDE OIL, LIGHT SWEET - NEW YORK MERCANTILE EXCHANGE' },
+{ name: 'Low Sulphur Gas Oil', ticker: 'QS', cftc_name: 'GAS OIL LOW SULPHUR - ICE FUTURES EUROPE' },
+{ name: 'ULS Diesel', ticker: 'HO', cftc_name: 'NY HARBOR ULSD - NEW YORK MERCANTILE EXCHANGE' },
+{ name: 'RBOB Gasoline', ticker: 'XB', cftc_name: 'GASOLINE, RBOB - NEW YORK MERCANTILE EXCHANGE' }
+],
+'Grains (21.15%)': [
+{ name: 'Corn', ticker: 'C', cftc_name: 'CORN - CHICAGO BOARD OF TRADE' },
+{ name: 'Soybeans', ticker: 'S', cftc_name: 'SOYBEANS - CHICAGO BOARD OF TRADE' },
+{ name: 'Soybean Meal', ticker: 'SM', cftc_name: 'SOYBEAN MEAL - CHICAGO BOARD OF TRADE' },
+{ name: 'Soybean Oil', ticker: 'BO', cftc_name: 'SOYBEAN OIL - CHICAGO BOARD OF TRADE' },
+{ name: 'Wheat', ticker: 'W', cftc_name: 'WHEAT-SRW - CHICAGO BOARD OF TRADE' },
+{ name: 'HRW Wheat', ticker: 'KW', cftc_name: 'WHEAT-HRW - CHICAGO BOARD OF TRADE' }
+],
+'Industrial Metals (15.76%)': [
+{ name: 'Copper', ticker: 'HG', cftc_name: 'COPPER- #1 - COMMODITY EXCHANGE INC.' },
+{ name: 'Aluminum', ticker: 'LA', cftc_name: 'ALUMINUM - COMMODITY EXCHANGE INC.' },
+{ name: 'Zinc', ticker: 'LX', cftc_name: 'ZINC - COMMODITY EXCHANGE INC.' },
+{ name: 'Nickel', ticker: 'LN', cftc_name: 'NICKEL - COMMODITY EXCHANGE INC.' },
+{ name: 'Lead', ticker: 'LL', cftc_name: 'LEAD - COMMODITY EXCHANGE INC.' }
+],
+'Precious Metals (18.84%)': [
+{ name: 'Gold', ticker: 'GC', cftc_name: 'GOLD - COMMODITY EXCHANGE INC.' },
+{ name: 'Silver', ticker: 'SI', cftc_name: 'SILVER - COMMODITY EXCHANGE INC.' }
+],
+'Softs (9.12%)': [
+{ name: 'Sugar', ticker: 'SB', cftc_name: 'SUGAR NO. 11 - ICE FUTURES U.S.' },
+{ name: 'Coffee', ticker: 'KC', cftc_name: 'COFFEE C - ICE FUTURES U.S.' },
+{ name: 'Cocoa', ticker: 'CC', cftc_name: 'COCOA - ICE FUTURES U.S.' },
+{ name: 'Cotton', ticker: 'CT', cftc_name: 'COTTON NO. 2 - ICE FUTURES U.S.' }
+],
+'Livestock (5.64%)': [
+{ name: 'Live Cattle', ticker: 'LC', cftc_name: 'LIVE CATTLE - CHICAGO MERCANTILE EXCHANGE' },
+{ name: 'Lean Hogs', ticker: 'LH', cftc_name: 'LEAN HOGS - CHICAGO MERCANTILE EXCHANGE' }
+]
+};
+
+// CORRECTED Field mappings based on CFTC API documentation
+// Using exact field names from kh3c-gbw2 dataset
+const TRADER_FIELDS = {
+managed_money: {
+long: ['m_money_positions_long_all', 'm_money_positions_long'],
+short: ['m_money_positions_short_all', 'm_money_positions_short'],
+spread: ['m_money_positions_spread_all', 'm_money_positions_spread'],
+traders_long: ['traders_m_money_long_all', 'traders_m_money_long'],
+traders_short: ['traders_m_money_short_all', 'traders_m_money_short']
+},
+swap_dealers: {
+// Using exact field names from CFTC combined report
+long: ['swap_positions_long_all', 'swap__positions_long_all', 'swap_dealer_positions_long_all'],
+short: ['swap__positions_short_all', 'swap_positions_short_all', 'swap_dealer_positions_short_all'],
+spread: ['swap__positions_spread_all', 'swap_positions_spread_all', 'swap_dealer_positions_spread_all'],
+traders_long: ['traders_swap_long_all', 'traders_swap_dealer_long_all'],
+traders_short: ['traders_swap_short_all', 'traders_swap_dealer_short_all']
+},
+prod_merc: {
+long: ['prod_merc_positions_long_all', 'prod_merc_positions_long'],
+short: ['prod_merc_positions_short_all', 'prod_merc_positions_short'],
+spread: ['prod_merc_positions_spread_all', 'prod_merc_positions_spread'],
+traders_long: ['traders_prod_merc_long_all', 'traders_prod_merc_long'],
+traders_short: ['traders_prod_merc_short_all', 'traders_prod_merc_short']
+},
+other_rept: {
+long: ['other_rept_positions_long_all', 'other_rept_positions_long'],
+short: ['other_rept_positions_short_all', 'other_rept_positions_short'],
+spread: ['other_rept_positions_spread_all', 'other_rept_positions_spread'],
+traders_long: ['traders_other_rept_long_all', 'traders_other_rept_long'],
+traders_short: ['traders_other_rept_short_all', 'traders_other_rept_short']
+}
+};
+
+let charts = {
+position: null,
+trader: null,
+size: null,
+seasonality: null
+};
+let currentData = null;
+let availableCommodities = [];
+let debugInfo = {};
+let summaryData = [];
+let historicalExtremes = {};
+let selectedYears = new Set();
+
+document.addEventListener('DOMContentLoaded', async () => {
+document.getElementById('endDate').valueAsDate = new Date();
+document.getElementById('commoditySelect').disabled = false;
+await loadCommodityList();
+});
+
+async function loadCommodityList() {
+const select = document.getElementById('commoditySelect');
+try {
+showLoading(true);
+document.getElementById('loadingText').textContent = 'Loading BCOM commodities...';
+console.log('Loading commodities from API...');
+
+// Try to fetch a sample to get available commodities
+const response = await fetchWithTimeout(`${ENDPOINTS.combined}?$limit=5000&$order=report_date_as_yyyy_mm_dd DESC`, 15000);
+if (!response.ok) {
+throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+}
+const data = await response.json();
+if (!Array.isArray(data) || data.length === 0) {
+throw new Error('No data received from API');
+}
+
+const apiCommodities = [...new Set(data.map(d => d.market_and_exchange_names))].filter(c => c).sort();
+availableCommodities = apiCommodities;
+console.log('Available commodities:', apiCommodities.length);
+
+// Clear and rebuild select options
+select.innerHTML = '<option value="">-- Select a BCOM Commodity --</option>';
+
+Object.entries(BCOM_COMMODITIES).forEach(([sector, commodities]) => {
+const optgroup = document.createElement('optgroup');
+optgroup.label = sector;
+let hasAvailable = false;
+
+commodities.forEach(comm => {
+// Try exact match first, then partial match
+let match = apiCommodities.find(c => c && c.toUpperCase() === comm.cftc_name.toUpperCase());
+if (!match) {
+// Try partial match on the main name part (before " - ")
+const namePart = comm.cftc_name.split(' - ')[0].toUpperCase();
+match = apiCommodities.find(c => {
+if (!c) return false;
+const cParts = c.split(' - ');
+return cParts[0].toUpperCase().includes(namePart) || namePart.includes(cParts[0].toUpperCase());
+});
+}
+if (match) {
+const option = document.createElement('option');
+option.value = match;
+option.textContent = `${comm.name} (${comm.ticker}) - ${match}`;
+option.dataset.ticker = comm.ticker;
+option.dataset.sector = sector;
+optgroup.appendChild(option);
+hasAvailable = true;
+console.log('Added commodity:', comm.name, '->', match);
+} else {
+console.warn('No match found for:', comm.cftc_name);
+}
+});
+
+if (hasAvailable) {
+select.appendChild(optgroup);
+}
+});
+
+// Ensure select is enabled after loading
+select.disabled = false;
+console.log('Commodity select loaded with', select.options.length - 1, 'options');
+showLoading(false);
+
+} catch (error) {
+console.error('Load error:', error);
+showLoading(false);
+// Add fallback options if API fails
+select.innerHTML = '<option value="">-- Select a Commodity --</option>';
+Object.entries(BCOM_COMMODITIES).forEach(([sector, commodities]) => {
+const optgroup = document.createElement('optgroup');
+optgroup.label = sector;
+commodities.forEach(comm => {
+const option = document.createElement('option');
+option.value = comm.cftc_name;
+option.textContent = `${comm.name} (${comm.ticker})`;
+optgroup.appendChild(option);
+});
+select.appendChild(optgroup);
+});
+select.disabled = false;
+showError(`Failed to load commodity list from API: ${error.message}. Using fallback list.`);
+}
+}
+
+async function fetchWithTimeout(url, timeout = 10000) {
+const controller = new AbortController();
+const id = setTimeout(() => controller.abort(), timeout);
+try {
+const response = await fetch(url, { signal: controller.signal });
+clearTimeout(id);
+return response;
+} catch (error) {
+clearTimeout(id);
+if (error.name === 'AbortError') {
+throw new Error('Request timeout - API took too long to respond');
+}
+throw error;
+}
+}
+
+function toggleDebug() {
+const panel = document.getElementById('debugPanel');
+if (panel.style.display === 'none') {
+panel.style.display = 'block';
+updateDebugPanel();
+} else {
+panel.style.display = 'none';
+}
+}
+
+function updateDebugPanel() {
+const content = document.getElementById('debugContent');
+if (!debugInfo.lastResponse) {
+content.innerHTML = '<p>No data fetched yet. Click "Generate Charts" first.</p>';
+return;
+}
+let html = '<h4>Last API Call:</h4>';
+html += `<p><strong>URL:</strong> ${debugInfo.lastUrl || 'N/A'}</p>`;
+html += `<p><strong>Records received:</strong> ${debugInfo.recordCount || 0}</p>`;
+html += `<p><strong>Commodity:</strong> ${debugInfo.commodity || 'N/A'}</p>`;
+html += `<p><strong>Trader Category:</strong> ${debugInfo.traderCategory || 'N/A'}</p>`;
+if (debugInfo.sampleRecord) {
+html += '<h4>Sample Record Fields:</h4><div style="background:#1a252f; padding:10px; border-radius:5px; max-height:300px; overflow-y:auto;">';
+html += '<pre style="margin:0; font-size:0.8em;">';
+const fields = Object.keys(debugInfo.sampleRecord).sort();
+fields.forEach(f => {
+const val = debugInfo.sampleRecord[f];
+const preview = val !== null ? String(val).substring(0, 50) : 'null';
+html += `${f}: ${preview}\n`;
+});
+html += '</pre></div>';
+if (debugInfo.detectedFields) {
+html += '<h4>✅ Detected Fields:</h4><ul>';
+Object.entries(debugInfo.detectedFields).forEach(([key, value]) => {
+const status = value ? '✅' : '❌';
+html += `<li><strong>${key}:</strong> ${status} ${value || 'NOT FOUND'}</li>`;
+});
+html += '</ul>';
+}
+}
+if (debugInfo.error) {
+html += `<h4 style="color:#e74c3c;">Error:</h4><p>${debugInfo.error}</p>`;
+}
+content.innerHTML = html;
+}
+
+async function generateSummary() {
+const reportType = document.getElementById('reportType').value;
+showLoading(true);
+document.getElementById('loadingText').textContent = 'Generating BCOM market summary (fetching full historical data since 2006)...';
+document.getElementById('summarySection').style.display = 'block';
+summaryData = [];
+
+const allBCOMCommodities = [];
+Object.values(BCOM_COMMODITIES).forEach(sector => {
+sector.forEach(comm => {
+const match = availableCommodities.find(c =>
+c && (c.toUpperCase() === comm.cftc_name.toUpperCase() ||
+c.toUpperCase().includes(comm.cftc_name.split(' - ')[0].toUpperCase()))
+);
+if (match) {
+allBCOMCommodities.push({ ...comm, api_name: match });
+}
+});
+});
+
+const endDate = new Date();
+const startDate = new Date('2006-01-01');
+const startStr = startDate.toISOString().split('T')[0];
+const endStr = endDate.toISOString().split('T')[0];
+const endpoint = ENDPOINTS[reportType];
+const categories = ['managed_money', 'swap_dealers', 'prod_merc', 'other_rept'];
+const categoryNames = {
+'managed_money': 'Managed Money',
+'swap_dealers': 'Swap Dealers',
+'prod_merc': 'Prod/Merch',
+'other_rept': 'Other Reportables'
+};
+
+for (let i = 0; i < allBCOMCommodities.length; i++) {
+const commodity = allBCOMCommodities[i];
+for (let cat of categories) {
+document.getElementById('loadingText').textContent =
+`Fetching ${i + 1}/${allBCOMCommodities.length}: ${commodity.name} (${categoryNames[cat]})...`;
+try {
+const query = `$where=market_and_exchange_names='${encodeURIComponent(commodity.api_name)}' AND report_date_as_yyyy_mm_dd >= '${startStr}' AND report_date_as_yyyy_mm_dd <= '${endStr}'&$order=report_date_as_yyyy_mm_dd ASC&$limit=10000`;
+const url = `${endpoint}?${query}`;
+const response = await fetchWithTimeout(url, 20000);
+if (!response.ok) {
+console.warn(`Failed to fetch ${commodity.name}: HTTP ${response.status}`);
+continue;
+}
+const data = await response.json();
+if (data.length === 0) {
+console.warn(`No data for ${commodity.name}`);
+continue;
+}
+const processed = processData(data, cat);
+if (!processed) {
+console.warn(`Failed to process ${commodity.name} for ${cat}`);
+continue;
+}
+const lastIdx = processed.net.length - 1;
+const netMaxHist = Math.max(...processed.net);
+const netMinHist = Math.min(...processed.net);
+const netPctMaxHist = Math.max(...processed.netPct);
+const netPctMinHist = Math.min(...processed.netPct);
+const longMaxHist = Math.max(...processed.long);
+const longMinHist = Math.min(...processed.long);
+const longPctMaxHist = Math.max(...processed.longPct);
+const longPctMinHist = Math.min(...processed.longPct);
+const shortMaxHist = Math.max(...processed.short);
+const shortMinHist = Math.min(...processed.short);
+const shortPctMaxHist = Math.max(...processed.shortPct);
+const shortPctMinHist = Math.min(...processed.shortPct);
+const currentNet = processed.net[lastIdx];
+const currentLong = processed.long[lastIdx];
+const currentShort = processed.short[lastIdx];
+const currentNetPct = processed.netPct[lastIdx];
+const currentLongPct = processed.longPct[lastIdx];
+const currentShortPct = processed.shortPct[lastIdx];
+
+summaryData.push({
+commodity: commodity.name,
+ticker: commodity.ticker,
+sector: Object.keys(BCOM_COMMODITIES).find(k => BCOM_COMMODITIES[k].some(c => c.name === commodity.name)),
+traderCategory: categoryNames[cat],
+traderCatKey: cat,
+netCurrent: currentNet,
+netMaxHist: netMaxHist,
+netMinHist: netMinHist,
+netPctCurrent: currentNetPct,
+netPctMaxHist: netPctMaxHist,
+netPctMinHist: netPctMinHist,
+longCurrent: currentLong,
+longMaxHist: longMaxHist,
+longMinHist: longMinHist,
+longPctCurrent: currentLongPct,
+longPctMaxHist: longPctMaxHist,
+longPctMinHist: longPctMinHist,
+shortCurrent: currentShort,
+shortMaxHist: shortMaxHist,
+shortMinHist: shortMinHist,
+shortPctCurrent: currentShortPct,
+shortPctMaxHist: shortPctMaxHist,
+shortPctMinHist: shortPctMinHist,
+lastDate: processed.dates[lastIdx]
+});
+} catch (error) {
+console.error(`Error fetching ${commodity.name} for ${cat}:`, error);
+}
+}
+}
+renderSummaryTable();
+showLoading(false);
+}
+
+function createMinMaxBar(current, min, max, isNet = false, isPct = false) {
+if (min === max) return '<div class="minmax-bar-container"><div class="minmax-bar-bg"></div></div>';
+const range = max - min;
+const pct = ((current - min) / range) * 100;
+let dotColor = '#2c3e50';
+if (isNet) {
+dotColor = current >= 0 ? '#27ae60' : '#e74c3c';
+}
+const formatNum = (num) => {
+if (isPct) return num.toFixed(1) + '%';
+if (Math.abs(num) >= 1000) return (num/1000).toFixed(1) + 'k';
+return num.toLocaleString();
+};
+return `
+<div class="minmax-bar-container" title="Min: ${formatNum(min)}, Max: ${formatNum(max)}, Current: ${formatNum(current)}">
+<div class="minmax-bar-bg"></div>
+<div class="minmax-current" style="left: ${Math.max(5, Math.min(95, pct))}%; background: ${dotColor};"></div>
+</div>
+<div class="minmax-labels">
+<span>${formatNum(min)}</span>
+<span>${formatNum(max)}</span>
+</div>
+`;
+}
+
+function renderSummaryTable() {
+const tbody = document.getElementById('summaryTableBody');
+tbody.innerHTML = '';
+if (summaryData.length === 0) {
+tbody.innerHTML = '<tr><td colspan="14" style="text-align:center; padding:40px;">No data available. Check console for details.</td></tr>';
+return;
+}
+summaryData.sort((a, b) => {
+if (a.sector !== b.sector) return a.sector.localeCompare(b.sector);
+if (a.commodity !== b.commodity) return a.commodity.localeCompare(b.commodity);
+return a.traderCategory.localeCompare(b.traderCategory);
+});
+let currentSector = '';
+let currentCommodity = '';
+summaryData.forEach(item => {
+if (item.sector !== currentSector) {
+currentSector = item.sector;
+const headerRow = document.createElement('tr');
+headerRow.innerHTML = `<td colspan="14" class="section-header">${currentSector}</td>`;
+tbody.appendChild(headerRow);
+}
+const row = document.createElement('tr');
+const showCommodity = item.commodity !== currentCommodity;
+currentCommodity = item.commodity;
+row.innerHTML = `
+<td class="commodity-name">${showCommodity ? `${item.commodity} (${item.ticker})` : ''}</td>
+<td style="font-weight:600; color:${getTraderColor(item.traderCatKey)}">${item.traderCategory}</td>
+<td class="minmax-cell">${createMinMaxBar(item.netCurrent, item.netMinHist, item.netMaxHist, true, false)}</td>
+<td class="data-cell ${item.netCurrent > 0 ? 'positive-value' : item.netCurrent < 0 ? 'negative-value' : ''}">${item.netCurrent.toLocaleString()}</td>
+<td class="minmax-cell">${createMinMaxBar(item.netPctCurrent, item.netPctMinHist, item.netPctMaxHist, true, true)}</td>
+<td class="data-cell ${item.netPctCurrent > 0 ? 'positive-value' : item.netPctCurrent < 0 ? 'negative-value' : ''}">${item.netPctCurrent.toFixed(1)}%</td>
+<td class="minmax-cell">${createMinMaxBar(item.longCurrent, item.longMinHist, item.longMaxHist, false, false)}</td>
+<td class="data-cell positive-value">${item.longCurrent.toLocaleString()}</td>
+<td class="minmax-cell">${createMinMaxBar(item.longPctCurrent, item.longPctMinHist, item.longPctMaxHist, false, true)}</td>
+<td class="data-cell positive-value">${item.longPctCurrent.toFixed(1)}%</td>
+<td class="minmax-cell">${createMinMaxBar(item.shortCurrent, item.shortMinHist, item.shortMaxHist, false, false)}</td>
+<td class="data-cell negative-value">${item.shortCurrent.toLocaleString()}</td>
+<td class="minmax-cell">${createMinMaxBar(item.shortPctCurrent, item.shortPctMinHist, item.shortPctMaxHist, false, true)}</td>
+<td class="data-cell negative-value">${item.shortPctCurrent.toFixed(1)}%</td>
+`;
+tbody.appendChild(row);
+});
+}
+
+function getTraderColor(cat) {
+const colors = {
+'managed_money': '#2a5298',
+'swap_dealers': '#27ae60',
+'prod_merc': '#e67e22',
+'other_rept': '#9b59b6'
+};
+return colors[cat] || '#333';
+}
+
+function refreshSummary() {
+generateSummary();
+}
+
+async function fetchData() {
+const commodity = document.getElementById('commoditySelect').value;
+const reportType = document.getElementById('reportType').value;
+const traderCategory = document.getElementById('traderCategory').value;
+const startDate = document.getElementById('startDate').value;
+const endDate = document.getElementById('endDate').value;
+
+if (!commodity) {
+showError('Please select a commodity first');
+return;
+}
+if (!startDate || !endDate) {
+showError('Please select both start and end dates');
+return;
+}
+if (new Date(startDate) > new Date(endDate)) {
+showError('Start date must be before end date');
+return;
+}
+
+showLoading(true);
+hideError();
+document.getElementById('warning').style.display = 'none';
+
+try {
+const endpoint = ENDPOINTS[reportType];
+document.getElementById('loadingText').textContent = 'Fetching data...';
+const query = `$where=market_and_exchange_names='${encodeURIComponent(commodity)}' AND report_date_as_yyyy_mm_dd >= '${startDate}' AND report_date_as_yyyy_mm_dd <= '${endDate}'&$order=report_date_as_yyyy_mm_dd ASC&$limit=10000`;
+const url = `${endpoint}?${query}`;
+debugInfo.lastUrl = url;
+debugInfo.commodity = commodity;
+debugInfo.traderCategory = traderCategory;
+
+const response = await fetchWithTimeout(url, 30000);
+if (!response.ok) {
+throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+}
+const data = await response.json();
+debugInfo.recordCount = data.length;
+debugInfo.lastResponse = data;
+
+if (data.length === 0) {
+throw new Error('No data found for selected criteria. Try a different date range or commodity.');
+}
+
+currentData = processData(data, traderCategory);
+if (!currentData) {
+throw new Error('Failed to process data - could not find required fields');
+}
+
+historicalExtremes = {
+net: { min: Math.min(...currentData.net), max: Math.max(...currentData.net) },
+long: { min: Math.min(...currentData.long), max: Math.max(...currentData.long) },
+short: { min: Math.min(...currentData.short), max: Math.max(...currentData.short) },
+netPct: { min: Math.min(...currentData.netPct), max: Math.max(...currentData.netPct) }
+};
+
+populateYearSelector();
+document.getElementById('chart1').style.display = 'block';
+document.getElementById('chart2').style.display = 'block';
+document.getElementById('chart3').style.display = 'block';
+document.getElementById('chart4').style.display = 'block';
+document.getElementById('statsGrid').style.display = 'grid';
+updateAllCharts();
+updateStats();
+checkDataQuality();
+
+} catch (error) {
+debugInfo.error = error.message;
+console.error('Fetch error:', error);
+showError(`Error fetching data: ${error.message}`);
+} finally {
+showLoading(false);
+updateDebugPanel();
+}
+}
+
+function populateYearSelector() {
+if (!currentData) return;
+const years = [...new Set(currentData.dates.map(d => new Date(d).getFullYear()))].sort();
+const container = document.getElementById('yearSelector');
+container.innerHTML = '<strong style="width:100%; margin-bottom:5px;">Select Years to Display (Weekly Data):</strong>';
+const defaultYears = years.slice(-3); // Default to last 3 years for weekly view
+selectedYears = new Set(defaultYears);
+years.forEach(year => {
+const chip = document.createElement('div');
+chip.className = 'year-chip' + (selectedYears.has(year) ? ' active' : '');
+chip.textContent = year;
+chip.onclick = () => toggleYear(year, chip);
+container.appendChild(chip);
+});
+}
+
+function toggleYear(year, element) {
+if (selectedYears.has(year)) {
+if (selectedYears.size > 1) {
+selectedYears.delete(year);
+element.classList.remove('active');
+}
+} else {
+selectedYears.add(year);
+element.classList.add('active');
+}
+updateSeasonalityChart();
+}
+
+function processData(rawData, traderCategory = 'managed_money') {
+if (!rawData || rawData.length === 0) return null;
+rawData.sort((a, b) => new Date(a.report_date_as_yyyy_mm_dd) - new Date(b.report_date_as_yyyy_mm_dd));
+const first = rawData[0];
+debugInfo.sampleRecord = first;
+const fieldMap = TRADER_FIELDS[traderCategory] || TRADER_FIELDS.managed_money;
+const fields = detectAllFields(first, fieldMap);
+debugInfo.detectedFields = fields;
+console.log('Detected fields for', traderCategory, ':', fields);
+
+if (!fields.long || !fields.short) {
+console.error('Could not find position fields. Available fields:', Object.keys(first));
+return null;
+}
+
+const safeParseInt = (val) => {
+if (val === null || val === undefined || val === '') return 0;
+const parsed = parseInt(val);
+return isNaN(parsed) ? 0 : parsed;
+};
+
+const processed = {
+dates: rawData.map(d => d.report_date_as_yyyy_mm_dd),
+long: rawData.map(d => safeParseInt(d[fields.long])),
+short: rawData.map(d => safeParseInt(d[fields.short])),
+spread: fields.spread ? rawData.map(d => safeParseInt(d[fields.spread])) : new Array(rawData.length).fill(0),
+tradersLong: fields.tradersLong ? rawData.map(d => safeParseInt(d[fields.tradersLong])) : new Array(rawData.length).fill(0),
+tradersShort: fields.tradersShort ? rawData.map(d => safeParseInt(d[fields.tradersShort])) : new Array(rawData.length).fill(0),
+tradersTotal: [],
+oi: fields.oi ? rawData.map(d => safeParseInt(d[fields.oi])) : new Array(rawData.length).fill(0),
+commodity: first.market_and_exchange_names,
+fields: fields,
+traderCategory: traderCategory,
+rawData: rawData
+};
+
+processed.tradersTotal = processed.tradersLong.map((l, i) => l + processed.tradersShort[i]);
+processed.net = processed.long.map((l, i) => l - processed.short[i]);
+processed.longPct = processed.oi.map((oi, i) => oi > 0 ? (processed.long[i] / oi * 100) : 0);
+processed.shortPct = processed.oi.map((oi, i) => oi > 0 ? (processed.short[i] / oi * 100) : 0);
+processed.netPct = processed.longPct.map((l, i) => l - processed.shortPct[i]);
+processed.perTraderLong = processed.tradersLong.map((t, i) => t > 0 ? processed.long[i] / t : 0);
+processed.perTraderShort = processed.tradersShort.map((t, i) => t > 0 ? processed.short[i] / t : 0);
+
+return processed;
+}
+
+function detectAllFields(record, fieldMap) {
+const fields = {};
+const allKeys = Object.keys(record);
+fields.long = findFieldFromMap(record, fieldMap.long);
+fields.short = findFieldFromMap(record, fieldMap.short);
+fields.spread = findFieldFromMap(record, fieldMap.spread);
+fields.tradersLong = findFieldFromMap(record, fieldMap.traders_long);
+fields.tradersShort = findFieldFromMap(record, fieldMap.traders_short);
+
+// Fallback for trader counts
+if (!fields.tradersLong || !fields.tradersShort) {
+let traderCategory = 'm_money';
+if (fieldMap === TRADER_FIELDS.swap_dealers) {
+traderCategory = 'swap';
+} else if (fieldMap === TRADER_FIELDS.prod_merc) {
+traderCategory = 'prod_merc';
+} else if (fieldMap === TRADER_FIELDS.other_rept) {
+traderCategory = 'other_rept';
+}
+const possibleLongFields = [
+`traders_${traderCategory}_long_all`,
+`traders_${traderCategory}_long`
+];
+fields.tradersLong = findFieldFromMap(record, possibleLongFields) || fields.tradersLong;
+const possibleShortFields = [
+`traders_${traderCategory}_short_all`,
+`traders_${traderCategory}_short`
+];
+fields.tradersShort = findFieldFromMap(record, possibleShortFields) || fields.tradersShort;
+}
+
+fields.oi = findField(record, [
+'open_interest_all', 'open_interest', 'oi', 'total_open_interest'
+]);
+
+return fields;
+}
+
+function findFieldFromMap(record, patterns) {
+if (!patterns || !Array.isArray(patterns)) return null;
+for (let pattern of patterns) {
+if (record.hasOwnProperty(pattern) && record[pattern] !== null && record[pattern] !== undefined) {
+return pattern;
+}
+}
+const keys = Object.keys(record);
+for (let pattern of patterns) {
+const lowerPattern = pattern.toLowerCase();
+const match = keys.find(k => k.toLowerCase() === lowerPattern);
+if (match) return match;
+}
+return null;
+}
+
+function findField(record, patterns) {
+if (!record || typeof record !== 'object') return null;
+const keys = Object.keys(record);
+for (let pattern of patterns) {
+if (record.hasOwnProperty(pattern) && record[pattern] !== null && record[pattern] !== undefined) {
+const val = record[pattern];
+if (typeof val === 'number' || (typeof val === 'string' && val !== '' && !isNaN(parseFloat(val)))) {
+return pattern;
+}
+}
+}
+for (let pattern of patterns) {
+const lowerPattern = pattern.toLowerCase();
+const match = keys.find(k => k.toLowerCase() === lowerPattern);
+if (match && record[match] !== null && record[match] !== undefined) {
+return match;
+}
+}
+return null;
+}
+
+function checkDataQuality() {
+if (!currentData) return;
+const warnings = [];
+const hasPositions = currentData.long.some(v => v !== 0) || currentData.short.some(v => v !== 0);
+if (!hasPositions) {
+warnings.push('All position values are zero - API fields may have changed');
+}
+const hasTraders = currentData.tradersTotal.some(v => v > 0);
+if (!hasTraders) {
+warnings.push('No trader count data available for this commodity/category');
+}
+if (warnings.length > 0) {
+const warningDiv = document.getElementById('warning');
+warningDiv.innerHTML = '<strong>Data Quality Warnings:</strong><br>' + warnings.join('<br>');
+warningDiv.style.display = 'block';
+}
+}
+
+function updateAllCharts() {
+updatePositionChart();
+updateTraderChart();
+updateSizeChart();
+updateSeasonalityChart();
+}
+
+function updatePositionChart() {
+if (!currentData) return;
+const metric = document.getElementById('positionMetric').value;
+const ctx = document.getElementById('positionChart').getContext('2d');
+if (charts.position) charts.position.destroy();
+
+let values, label, color, isPercentage = false, showZeroLine = false;
+switch(metric) {
+case 'net':
+values = currentData.net;
+label = 'Net Position (Long - Short)';
+color = '#2a5298';
+showZeroLine = true;
+break;
+case 'long':
+values = currentData.long;
+label = 'Long Positions';
+color = '#27ae60';
+break;
+case 'short':
+values = currentData.short;
+label = 'Short Positions';
+color = '#e74c3c';
+break;
+case 'spread':
+values = currentData.spread;
+label = 'Spreading Positions';
+color = '#f39c12';
+break;
+case 'net_pct':
+values = currentData.netPct;
+label = 'Net as % of Open Interest';
+color = '#2a5298';
+isPercentage = true;
+showZeroLine = true;
+break;
+case 'long_pct':
+values = currentData.longPct;
+label = 'Long as % of Open Interest';
+color = '#27ae60';
+isPercentage = true;
+break;
+case 'short_pct':
+values = currentData.shortPct;
+label = 'Short as % of Open Interest';
+color = '#e74c3c';
+isPercentage = true;
+break;
+}
+
+const datasets = [{
+label: label,
+data: currentData.dates.map((date, i) => ({ x: date, y: values[i] })),
+borderColor: color,
+backgroundColor: color + '20',
+borderWidth: 2,
+pointRadius: 0,
+pointHoverRadius: 6,
+fill: true,
+tension: 0.4
+}];
+
+if (showZeroLine) {
+datasets.push({
+label: 'Zero Line',
+data: currentData.dates.map(date => ({ x: date, y: 0 })),
+borderColor: 'rgba(231, 76, 60, 0.3)',
+borderWidth: 2,
+borderDash: [5, 5],
+pointRadius: 0,
+fill: false
+});
+}
+
+charts.position = new Chart(ctx, {
+type: 'line',
+data: { datasets: datasets },
+options: {
+responsive: true,
+maintainAspectRatio: false,
+interaction: { mode: 'index', intersect: false },
+plugins: {
+legend: { display: false },
+tooltip: {
+backgroundColor: 'rgba(0,0,0,0.8)',
+callbacks: {
+label: function(context) {
+const val = isPercentage ? context.parsed.y.toFixed(2) + '%' : context.parsed.y.toLocaleString();
+return context.dataset.label + ': ' + val + (isPercentage ? '' : ' contracts');
+}
+}
+}
+},
+scales: {
+x: {
+type: 'time',
+time: { unit: 'month', displayFormats: { month: 'MMM yyyy' } },
+grid: { display: false },
+ticks: { maxTicksLimit: 12 }
+},
+y: {
+beginAtZero: !showZeroLine,
+grid: { color: 'rgba(0,0,0,0.05)' },
+ticks: {
+callback: function(value) {
+return isPercentage ? value.toFixed(1) + '%' : value.toLocaleString();
+}
+},
+title: {
+display: true,
+text: isPercentage ? '% of Open Interest' : 'Contracts',
+font: { weight: 'bold' }
+}
+}
+}
+}
+});
+document.getElementById('positionLegend').style.display = showZeroLine ? 'flex' : 'none';
+}
+
+function updateTraderChart() {
+if (!currentData) return;
+const metric = document.getElementById('traderMetric').value;
+const ctx = document.getElementById('traderChart').getContext('2d');
+if (charts.trader) charts.trader.destroy();
+
+let datasets = [];
+switch(metric) {
+case 'total':
+datasets = [{
+label: 'Total Traders',
+data: currentData.dates.map((date, i) => ({ x: date, y: currentData.tradersTotal[i] })),
+borderColor: '#2a5298',
+backgroundColor: 'rgba(42, 82, 152, 0.1)',
+borderWidth: 2,
+pointRadius: 0,
+pointHoverRadius: 4,
+fill: true,
+tension: 0.4
+}];
+break;
+case 'long':
+datasets = [{
+label: 'Long Traders',
+data: currentData.dates.map((date, i) => ({ x: date, y: currentData.tradersLong[i] })),
+borderColor: '#27ae60',
+backgroundColor: 'rgba(39, 174, 96, 0.1)',
+borderWidth: 2,
+pointRadius: 0,
+pointHoverRadius: 4,
+fill: true,
+tension: 0.4
+}];
+break;
+case 'short':
+datasets = [{
+label: 'Short Traders',
+data: currentData.dates.map((date, i) => ({ x: date, y: currentData.tradersShort[i] })),
+borderColor: '#e74c3c',
+backgroundColor: 'rgba(231, 76, 60, 0.1)',
+borderWidth: 2,
+pointRadius: 0,
+pointHoverRadius: 4,
+fill: true,
+tension: 0.4
+}];
+break;
+case 'both':
+datasets = [
+{
+label: 'Long Traders',
+data: currentData.dates.map((date, i) => ({ x: date, y: currentData.tradersLong[i] })),
+borderColor: '#27ae60',
+backgroundColor: 'rgba(39, 174, 96, 0.1)',
+borderWidth: 2,
+pointRadius: 0,
+pointHoverRadius: 4,
+fill: false,
+tension: 0.4
+},
+{
+label: 'Short Traders',
+data: currentData.dates.map((date, i) => ({ x: date, y: currentData.tradersShort[i] })),
+borderColor: '#e74c3c',
+backgroundColor: 'rgba(231, 76, 60, 0.1)',
+borderWidth: 2,
+pointRadius: 0,
+pointHoverRadius: 4,
+fill: false,
+tension: 0.4
+}
+];
+break;
+}
+
+charts.trader = new Chart(ctx, {
+type: 'line',
+data: { datasets: datasets },
+options: {
+responsive: true,
+maintainAspectRatio: false,
+interaction: { mode: 'index', intersect: false },
+plugins: {
+legend: {
+display: metric === 'both',
+position: 'top'
+}
+},
+scales: {
+x: {
+type: 'time',
+time: { unit: 'month', displayFormats: { month: 'MMM yyyy' } },
+grid: { display: false },
+ticks: { maxTicksLimit: 12 }
+},
+y: {
+beginAtZero: true,
+grid: { color: 'rgba(0,0,0,0.05)' },
+title: {
+display: true,
+text: 'Number of Traders',
+font: { weight: 'bold' }
+},
+ticks: { stepSize: 1 }
+}
+}
+}
+});
+}
+
+function updateSizeChart() {
+if (!currentData) return;
+const metric = document.getElementById('sizeMetric').value;
+const ctx = document.getElementById('sizeChart').getContext('2d');
+if (charts.size) charts.size.destroy();
+
+let datasets = [];
+switch(metric) {
+case 'per_trader_long':
+datasets = [{
+label: 'Contracts per Trader (Long)',
+data: currentData.dates.map((date, i) => ({ x: date, y: currentData.perTraderLong[i] })),
+borderColor: '#27ae60',
+backgroundColor: 'rgba(39, 174, 96, 0.1)',
+borderWidth: 2,
+pointRadius: 0,
+pointHoverRadius: 4,
+fill: true,
+tension: 0.4
+}];
+break;
+case 'per_trader_short':
+datasets = [{
+label: 'Contracts per Trader (Short)',
+data: currentData.dates.map((date, i) => ({ x: date, y: currentData.perTraderShort[i] })),
+borderColor: '#e74c3c',
+backgroundColor: 'rgba(231, 76, 60, 0.1)',
+borderWidth: 2,
+pointRadius: 0,
+pointHoverRadius: 4,
+fill: true,
+tension: 0.4
+}];
+break;
+case 'long_vs_short':
+datasets = [
+{
+label: 'Long per Trader',
+data: currentData.dates.map((date, i) => ({ x: date, y: currentData.perTraderLong[i] })),
+borderColor: '#27ae60',
+backgroundColor: 'rgba(39, 174, 96, 0.1)',
+borderWidth: 2,
+pointRadius: 0,
+pointHoverRadius: 4,
+fill: false,
+tension: 0.4
+},
+{
+label: 'Short per Trader',
+data: currentData.dates.map((date, i) => ({ x: date, y: currentData.perTraderShort[i] })),
+borderColor: '#e74c3c',
+backgroundColor: 'rgba(231, 76, 60, 0.1)',
+borderWidth: 2,
+pointRadius: 0,
+pointHoverRadius: 4,
+fill: false,
+tension: 0.4
+}
+];
+break;
+}
+
+charts.size = new Chart(ctx, {
+type: 'line',
+data: { datasets: datasets },
+options: {
+responsive: true,
+maintainAspectRatio: false,
+interaction: { mode: 'index', intersect: false },
+plugins: {
+legend: {
+display: metric === 'long_vs_short',
+position: 'top'
+},
+tooltip: {
+callbacks: {
+label: function(context) {
+return context.dataset.label + ': ' + Math.round(context.parsed.y).toLocaleString() + ' contracts';
+}
+}
+}
+},
+scales: {
+x: {
+type: 'time',
+time: { unit: 'month', displayFormats: { month: 'MMM yyyy' } },
+grid: { display: false },
+ticks: { maxTicksLimit: 12 }
+},
+y: {
+beginAtZero: true,
+grid: { color: 'rgba(0,0,0,0.05)' },
+title: {
+display: true,
+text: 'Contracts per Trader',
+font: { weight: 'bold' }
+}
+}
+}
+}
+});
+}
+
+// FIXED: Weekly seasonality chart instead of monthly aggregation
+function updateSeasonalityChart() {
+if (!currentData) return;
+const metric = document.getElementById('seasonalityMetric').value;
+const ctx = document.getElementById('seasonalityChart').getContext('2d');
+if (charts.seasonality) charts.seasonality.destroy();
+
+const filteredIndices = currentData.dates
+.map((date, idx) => ({ date, idx, year: new Date(date).getFullYear() }))
+.filter(d => selectedYears.has(d.year));
+
+if (filteredIndices.length === 0) return;
+
+// Group by year and week number
+const yearGroups = {};
+filteredIndices.forEach(({ date, idx, year }) => {
+if (!yearGroups[year]) yearGroups[year] = [];
+const weekNum = getWeekNumber(new Date(date));
+yearGroups[year].push({ date, idx, weekNum });
+});
+
+const baseColors = [
+'#e74c3c', '#e67e22', '#f39c12', '#27ae60',
+'#2980b9', '#8e44ad', '#2c3e50', '#16a085',
+'#d35400', '#c0392b', '#7f8c8d', '#2ecc71'
+];
+
+// Create datasets for each year - showing weekly data points
+const datasets = Object.keys(yearGroups).sort().map((year, index) => {
+const yearData = yearGroups[year];
+const color = baseColors[index % baseColors.length];
+const weeklyData = new Array(53).fill(null); // 53 weeks max
+
+yearData.forEach(({ idx, weekNum }) => {
+const value = getMetricValue(metric, idx);
+if (weekNum >= 1 && weekNum <= 53) {
+weeklyData[weekNum - 1] = value;
+}
+});
+
+return {
+label: year.toString(),
+data: weeklyData,
+borderColor: color,
+backgroundColor: color + '20',
+borderWidth: 2,
+pointRadius: 3,
+pointHoverRadius: 6,
+fill: false,
+tension: 0.1,
+spanGaps: true
+};
+});
+
+// Create week labels
+const weekLabels = [];
+for (let i = 1; i <= 53; i++) {
+weekLabels.push('W' + i);
+}
+
+charts.seasonality = new Chart(ctx, {
+type: 'line',
+data: {
+labels: weekLabels,
+datasets: datasets
+},
+options: {
+responsive: true,
+maintainAspectRatio: false,
+interaction: { mode: 'index', intersect: false },
+plugins: {
+legend: {
+display: true,
+position: 'top',
+labels: { usePointStyle: true, padding: 20 }
+},
+title: {
+display: true,
+text: `${getMetricLabel(metric)} - Weekly Patterns (52-Week Seasonality)`,
+font: { size: 16, weight: 'bold' }
+},
+tooltip: {
+callbacks: {
+title: function(context) {
+return 'Week ' + (context[0].dataIndex + 1);
+},
+label: function(context) {
+const val = context.parsed.y;
+if (val === null) return `${context.dataset.label}: No data`;
+return `${context.dataset.label}: ${metric.includes('pct') ? val.toFixed(2) + '%' : Math.round(val).toLocaleString()}`;
+}
+}
+}
+},
+scales: {
+x: {
+grid: { display: false },
+title: {
+display: true,
+text: 'Week Number (1-53)',
+font: { weight: 'bold' }
+},
+ticks: {
+maxTicksLimit: 26,
+callback: function(val, index) {
+return (index % 4 === 0) ? this.getLabelForValue(val) : '';
+}
+}
+},
+y: {
+beginAtZero: !metric.includes('net'),
+grid: { color: 'rgba(0,0,0,0.05)' },
+title: {
+display: true,
+text: getMetricLabel(metric),
+font: { weight: 'bold' }
+},
+ticks: {
+callback: function(value) {
+return metric.includes('pct') ? value.toFixed(0) + '%' :
+value >= 1000 ? (value/1000).toFixed(1) + 'k' : value;
+}
+}
+}
+}
+}
+});
+}
+
+// Helper function to get ISO week number
+function getWeekNumber(date) {
+const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+const dayNum = d.getUTCDay() || 7;
+d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+const yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+return Math.ceil((((d - yearStart) / 86400000) + 1)/7);
+}
+
+function getMetricLabel(metric) {
+const labels = {
+'net': 'Net Position',
+'long': 'Long Positions',
+'short': 'Short Positions',
+'net_pct': 'Net % of OI',
+'traders_total': 'Total Traders',
+'per_trader_long': 'Contracts per Trader (Long)',
+'per_trader_short': 'Contracts per Trader (Short)'
+};
+return labels[metric] || metric;
+}
+
+function getMetricValue(metric, idx) {
+switch(metric) {
+case 'net': return currentData.net[idx];
+case 'long': return currentData.long[idx];
+case 'short': return currentData.short[idx];
+case 'net_pct': return currentData.netPct[idx];
+case 'traders_total': return currentData.tradersTotal[idx];
+case 'per_trader_long': return currentData.perTraderLong[idx];
+case 'per_trader_short': return currentData.perTraderShort[idx];
+default: return 0;
+}
+}
+
+function updateStats() {
+if (!currentData) return;
+const idx = currentData.net.length - 1;
+const prevIdx = Math.max(0, idx - 1);
+const net = currentData.net[idx];
+const long = currentData.long[idx];
+const short = currentData.short[idx];
+const oi = currentData.oi[idx];
+const tradersTotal = currentData.tradersTotal[idx];
+const tradersLong = currentData.tradersLong[idx];
+const tradersShort = currentData.tradersShort[idx];
+const prevNet = currentData.net[prevIdx];
+const change = net - prevNet;
+
+document.getElementById('currentNet').textContent = net.toLocaleString();
+document.getElementById('currentNet').className = 'stat-value ' + (net > 0 ? 'positive' : net < 0 ? 'negative' : '');
+document.getElementById('currentNetPct').textContent = `(${currentData.netPct[idx].toFixed(1)}% of OI)`;
+document.getElementById('currentLong').textContent = long.toLocaleString();
+document.getElementById('currentLongPct').textContent = `${currentData.longPct[idx].toFixed(1)}% of OI`;
+document.getElementById('currentShort').textContent = short.toLocaleString();
+document.getElementById('currentShortPct').textContent = `${currentData.shortPct[idx].toFixed(1)}% of OI`;
+document.getElementById('numTraders').textContent = tradersTotal.toLocaleString();
+document.getElementById('tradersLong').textContent = tradersLong;
+document.getElementById('tradersShort').textContent = tradersShort;
+
+const perTraderLong = tradersLong > 0 ? Math.round(long / tradersLong) : 0;
+const perTraderShort = tradersShort > 0 ? Math.round(short / tradersShort) : 0;
+document.getElementById('posPerTraderLong').textContent = perTraderLong.toLocaleString();
+document.getElementById('posPerTraderShort').textContent = perTraderShort.toLocaleString();
+document.getElementById('openInterest').textContent = oi ? oi.toLocaleString() : 'N/A';
+
+const recentNets = currentData.net.slice(-52);
+const high52 = Math.max(...recentNets);
+const low52 = Math.min(...recentNets);
+let week52RangeEl = document.getElementById('week52Range');
+if (!week52RangeEl) {
+const statsGrid = document.getElementById('statsGrid');
+const newCard = document.createElement('div');
+newCard.className = 'stat-card';
+newCard.innerHTML = `
+<div class="stat-label">52-Week Range</div>
+<div class="stat-value" id="week52Range">--</div>
+<div class="stat-sub">Net position min/max</div>
+`;
+statsGrid.appendChild(newCard);
+week52RangeEl = document.getElementById('week52Range');
+}
+week52RangeEl.textContent = `${low52.toLocaleString()} / ${high52.toLocaleString()}`;
+
+document.getElementById('weeklyChange').textContent = (change > 0 ? '+' : '') + change.toLocaleString();
+document.getElementById('weeklyChange').className = 'stat-value ' + (change > 0 ? 'positive' : change < 0 ? 'negative' : '');
+document.getElementById('weeklyChangePct').textContent = 'contracts';
+
+updateRangeBar(net, historicalExtremes.net?.min, historicalExtremes.net?.max, net > 0);
+}
+
+function updateRangeBar(current, min, max, isLong) {
+const container = document.getElementById('netRangeBar');
+const labels = document.getElementById('netRangeLabels');
+if (!container || !labels || min === undefined || max === undefined || min === max) {
+if (container) container.style.display = 'none';
+if (labels) labels.style.display = 'none';
+return;
+}
+container.style.display = 'block';
+labels.style.display = 'flex';
+const bar = container.querySelector('.range-bar');
+const marker = container.querySelector('.range-marker');
+const minLabel = document.getElementById('netMinLabel');
+const maxLabel = document.getElementById('netMaxLabel');
+const range = max - min;
+const pct = ((current - min) / range) * 100;
+bar.className = 'range-bar ' + (isLong ? 'range-bar-net-long' : 'range-bar-net-short');
+marker.style.left = `${Math.max(0, Math.min(100, pct))}%`;
+minLabel.textContent = min.toLocaleString();
+maxLabel.textContent = max.toLocaleString();
+}
+
+function downloadCSV() {
+if (!currentData) {
+showError('No data available to download. Please fetch data first.');
+return;
+}
+const commodity = document.getElementById('commoditySelect').value;
+const traderCategory = document.getElementById('traderCategory').value;
+let csv = 'Date,Long,Short,Net,Spread,Long % OI,Short % OI,Net % OI,Traders Long,Traders Short,Traders Total,Per Trader Long,Per Trader Short,Open Interest\n';
+for (let i = 0; i < currentData.dates.length; i++) {
+const row = [
+currentData.dates[i],
+currentData.long[i],
+currentData.short[i],
+currentData.net[i],
+currentData.spread[i],
+currentData.longPct[i].toFixed(2),
+currentData.shortPct[i].toFixed(2),
+currentData.netPct[i].toFixed(2),
+currentData.tradersLong[i],
+currentData.tradersShort[i],
+currentData.tradersTotal[i],
+currentData.perTraderLong[i].toFixed(2),
+currentData.perTraderShort[i].toFixed(2),
+currentData.oi[i]
+];
+csv += row.join(',') + '\n';
+}
+const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+const link = document.createElement('a');
+const url = URL.createObjectURL(blob);
+const dateStr = new Date().toISOString().split('T')[0];
+const filename = `COT_${commodity.replace(/[^a-z0-9]/gi, '_')}_${traderCategory}_${dateStr}.csv`;
+link.setAttribute('href', url);
+link.setAttribute('download', filename);
+link.style.visibility = 'hidden';
+document.body.appendChild(link);
+link.click();
+document.body.removeChild(link);
+}
+
+function showLoading(show) {
+document.getElementById('loading').style.display = show ? 'block' : 'none';
+document.getElementById('fetchBtn').disabled = show;
+document.getElementById('summaryBtn').disabled = show;
+document.getElementById('downloadBtn').disabled = show;
+document.getElementById('commoditySelect').disabled = false;
+}
+
+function showError(message) {
+const errorDiv = document.getElementById('error');
+errorDiv.textContent = message;
+errorDiv.style.display = 'block';
+setTimeout(() => errorDiv.style.display = 'none', 15000);
+}
+
+function hideError() {
+document.getElementById('error').style.display = 'none';
+}
+</script>
+</body>
+</html>
